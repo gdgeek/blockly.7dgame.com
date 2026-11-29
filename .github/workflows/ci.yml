@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - develop
+      - test
       - publish
   workflow_dispatch:
 
