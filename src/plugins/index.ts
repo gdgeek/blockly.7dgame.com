@@ -1,4 +1,4 @@
-import { onBeforeUnmount } from "vue";
+import { onBeforeUnmount, shallowRef } from "vue";
 import { strategies } from "./strategies";
 import { MinimapController } from "./minimap-controller";
 import { createWorkspaceControlHints } from "./workspace-control-hints";
@@ -15,87 +15,92 @@ interface DisposablePlugin {
   dispose: () => void;
 }
 
-interface MinimapActions {
-  show: () => void;
-  hide: () => void;
+export type WorkspaceTool =
+  | "backpack"
+  | "multiselect"
+  | "search"
+  | "multiline"
+  | "minimap"
+  | "hints"
+  | "gesture";
+
+type Install = () => DisposablePlugin | null | false | void;
+
+function dispose(tool: WorkspaceTool, plugin: DisposablePlugin) {
+  try {
+    plugin.dispose();
+  } catch {
+    console.warn("Failed to release Blockly tool", tool);
+  }
 }
 
-interface PluginManager {
-  initPlugins: (
-    workspace: Blockly.WorkspaceSvg,
-    blocklyDiv: HTMLElement,
-    options?: PluginOptions
-  ) => void;
-  minimapState: MinimapController["state"];
-  minimapActions: MinimapActions;
-}
-
-export function usePluginManager(): PluginManager {
+/** Bind each tool independently. Retrying must not reset a working plugin or
+ * replace the editor's workspace and undo history. */
+export function usePluginManager() {
   const minimapCtrl = new MinimapController();
+  const failedPlugins = shallowRef<WorkspaceTool[]>([]);
+  const pending = new Map<WorkspaceTool, Install>();
+  const installed = new Map<WorkspaceTool, DisposablePlugin>();
   let activeWorkspace: Blockly.WorkspaceSvg | null = null;
-  let backpackPlugin: DisposablePlugin | null = null;
-  let multiselectPlugin: DisposablePlugin | null = null;
-  let searchPlugin: DisposablePlugin | null = null;
-  let workspaceControlHints: DisposablePlugin | null = null;
-  let workspaceGestureGuard: DisposablePlugin | null = null;
 
-  const disposePlugins = (): void => {
-    workspaceGestureGuard?.dispose();
-    workspaceGestureGuard = null;
-    workspaceControlHints?.dispose();
-    workspaceControlHints = null;
-    minimapCtrl.dispose();
-    searchPlugin?.dispose();
-    searchPlugin = null;
-    multiselectPlugin?.dispose();
-    multiselectPlugin = null;
-    backpackPlugin?.dispose();
-    backpackPlugin = null;
+  function disposePlugins() {
     activeWorkspace = null;
-  };
+    pending.clear();
+    failedPlugins.value = [];
+    for (const [name, instance] of [...installed].reverse())
+      dispose(name, instance);
+    installed.clear();
+  }
 
-  // 对外暴露的 API
-  const initPlugins = (
+  function retryPlugins() {
+    if (!activeWorkspace) return;
+    for (const [name, install] of pending) {
+      try {
+        const instance = install();
+        if (instance === null || instance === false) continue;
+        if (instance) installed.set(name, instance);
+        pending.delete(name);
+      } catch {
+        if (name === "minimap") dispose(name, minimapCtrl);
+        console.warn("Failed to initialize Blockly tool", name);
+      }
+    }
+    failedPlugins.value = [...pending.keys()];
+  }
+
+  function initPlugins(
     workspace: Blockly.WorkspaceSvg,
     blocklyDiv: HTMLElement,
     options: PluginOptions = {}
-  ): void => {
-    if (!workspace) return;
-    if (workspace === activeWorkspace) return;
-
-    if (
-      activeWorkspace ||
-      backpackPlugin ||
-      multiselectPlugin ||
-      searchPlugin ||
-      workspaceControlHints ||
-      workspaceGestureGuard
-    ) {
-      disposePlugins();
-    }
-
-    // 1. 初始化普通插件
-    backpackPlugin = strategies.backpack(workspace);
-    if (options.multiselect !== false) {
-      multiselectPlugin = strategies.multiselect(workspace);
-    }
-    searchPlugin = strategies.search(workspace);
-    strategies.multilineinputfield();
-
-    // 2. 初始化 Minimap (需要 DOM 引用)
-    minimapCtrl.init(workspace, blocklyDiv, options);
-
-    workspaceControlHints = createWorkspaceControlHints(workspace, blocklyDiv);
-    workspaceGestureGuard = createWorkspaceGestureGuard(workspace, blocklyDiv);
+  ) {
+    if (!workspace || workspace === activeWorkspace) return;
+    disposePlugins();
     activeWorkspace = workspace;
-  };
+    pending.set("backpack", () => strategies.backpack(workspace));
+    if (options.multiselect !== false)
+      pending.set("multiselect", () => strategies.multiselect(workspace));
+    pending.set("search", () => strategies.search(workspace));
+    pending.set("multiline", () => strategies.multilineinputfield());
+    if (options.minimap !== false) {
+      pending.set("minimap", () => {
+        minimapCtrl.init(workspace, blocklyDiv, options);
+        return minimapCtrl;
+      });
+    }
+    pending.set("hints", () =>
+      createWorkspaceControlHints(workspace, blocklyDiv)
+    );
+    pending.set("gesture", () =>
+      createWorkspaceGestureGuard(workspace, blocklyDiv)
+    );
+    retryPlugins();
+  }
 
-  // 自动清理逻辑
   onBeforeUnmount(disposePlugins);
-
   return {
     initPlugins,
-    // 仅暴露 Minimap 的 UI 状态和控制方法给 Vue 模板
+    failedPlugins,
+    retryPlugins,
     minimapState: minimapCtrl.state,
     minimapActions: {
       show: () => minimapCtrl.show(),

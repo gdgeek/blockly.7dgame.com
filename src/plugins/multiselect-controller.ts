@@ -10,8 +10,10 @@ const MULTI_SELECT_KEYS = ["Shift"];
 export function createMultiselectController(
   workspace: Blockly.WorkspaceSvg
 ): DisposablePlugin | null {
+  let pending: Multiselect | undefined;
   try {
     const plugin = new Multiselect(workspace);
+    pending = plugin;
     plugin.init({
       useDoubleClick: false,
       bumpNeighbours: true,
@@ -37,6 +39,11 @@ export function createMultiselectController(
       },
     };
   } catch (e) {
+    try {
+      pending?.dispose();
+    } catch {
+      console.warn("Multiselect cleanup failed");
+    }
     console.error("Multiselect init error:", e);
     return null;
   }

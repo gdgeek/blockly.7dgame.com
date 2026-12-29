@@ -21,4 +21,10 @@ describe("production nginx cache contract", () => {
     expect(nginxConfig).toContain("try_files $uri =404");
     expect(nginxConfig).toContain("try_files $uri $uri/ /index.html");
   });
+
+  it("does not fall back to entry HTML for missing Blockly sounds and icons", () => {
+    const media = nginxConfig.match(/location \/media\/\s*\{([^}]*)\}/)?.[1];
+    expect(media).toContain("try_files $uri =404");
+    expect(media).not.toContain("index.html");
+  });
 });

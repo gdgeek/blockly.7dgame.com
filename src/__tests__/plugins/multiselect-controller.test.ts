@@ -127,6 +127,7 @@ describe("multiselect controller", () => {
     controller = createMultiselectController(workspace);
 
     expect(controller).toBeNull();
+    expect(multiselectMocks.instances[0].disposeSpy).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
       "Multiselect init error:",
       expect.any(Error)

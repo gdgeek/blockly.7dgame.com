@@ -1,22 +1,32 @@
 <template>
   <div class="blockly-wrapper">
     <div class="blocklyDiv" ref="blocklyDiv"></div>
+    <div v-if="failedPlugins?.length" class="tool-warning" role="status">
+      <span
+        >{{ labels.missing }} ·
+        {{ failedPlugins.map((name) => labels[name]).join(" / ") }}</span
+      >
+      <button type="button" @click="retryPlugins">{{ labels.retry }}</button>
+    </div>
     <xml ref="blocklyToolbox" style="display: none">
       <slot></slot>
     </xml>
 
     <!-- Minimap 按钮 -->
-    <div
+    <button
+      type="button"
       v-if="minimapState.isEnoughSpace"
       class="minimap-toggle-btn"
       :class="{ 'btn-hidden': minimapState.isVisible }"
       @mouseenter="minimapActions.show"
       @click="minimapActions.show"
       @mouseleave="minimapActions.hide"
-      aria-label="Minimap"
+      :aria-label="labels.minimap"
+      @focus="minimapActions.show"
+      @blur="minimapActions.hide"
     >
-      <img src="/media/map.svg" alt="Map" />
-    </div>
+      <img src="/media/map.svg" alt="" />
+    </button>
 
     <button
       v-show="flyoutLockState.showButton"
@@ -124,9 +134,19 @@ import { overrideMathRandomRangeMessages } from "../localization/math_override";
 import { applyVariableTooltipMessages } from "../localization";
 import { localizedContextMenu } from "../localization/context_menu";
 import { usePluginManager } from "../plugins";
+import { workspaceLabels } from "../localization/workspaceTools";
 import { useTheme } from "../composables/useTheme";
 
-const { initPlugins, minimapState, minimapActions } = usePluginManager();
+const {
+  initPlugins,
+  minimapState,
+  minimapActions,
+  failedPlugins,
+  retryPlugins,
+} = usePluginManager();
+const labels = workspaceLabels(window.lg);
+const emit = defineEmits<{ (_event: "initialization-error"): void }>();
+let stopTheme: (() => void) | undefined;
 const { watchTheme } = useTheme();
 
 interface Props {
@@ -149,7 +169,7 @@ let flyoutObserver: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let unpatchFlyoutHide: (() => void) | null = null;
 let unpatchToolboxSelection: (() => void) | null = null;
-let toolboxEventListener: ((event: Blockly.Events.Abstract) => void) | null =
+let toolboxEventListener: ((_event: Blockly.Events.Abstract) => void) | null =
   null;
 let positionSyncFrame: number | null = null;
 
@@ -270,7 +290,7 @@ const keepFlyoutOpenWhenLocked = (): void => {
 
   const target = findCategoryById(toolbox, lastSelectedCategoryId.value);
   const setSelectedItem = (
-    toolbox as { setSelectedItem?: (item: unknown) => void }
+    toolbox as { setSelectedItem?: (_item: unknown) => void }
   ).setSelectedItem;
   if (target && typeof setSelectedItem === "function") {
     setSelectedItem.call(toolbox, target);
@@ -347,7 +367,7 @@ const setupFlyoutLockBridge = (): void => {
   if (!unpatchToolboxSelection) {
     const typedToolbox = toolbox as {
       clearSelection?: () => void;
-      setSelectedItem?: (item: unknown) => void;
+      setSelectedItem?: (_item: unknown) => void;
     };
     const originalClearSelection = typedToolbox.clearSelection;
     const originalSetSelectedItem = typedToolbox.setSelectedItem;
@@ -448,46 +468,26 @@ const setupLocale = (): void => {
 };
 
 onMounted(() => {
-  //console.log("BlocklyComponent onMounted");
-  // 1. 多语言配置
-  setupLocale();
-  applyVariableTooltipMessages();
-  overrideMathRandomRangeMessages();
-  overrideProcedureMessages();
-  localizedContextMenu();
-
-  // 2. 注入 Blockly
-  const options: Record<string, unknown> = props.options
-    ? { ...props.options }
-    : {};
-  if (!options.toolbox) options.toolbox = toRaw(blocklyToolbox.value);
-
   try {
-    workspace.value = Blockly.inject(
-      blocklyDiv.value as HTMLDivElement,
-      options
-    );
-    //  console.log("Blockly injected, workspace:", workspace.value);
-  } catch (e) {
-    // console.error("Blockly inject error:", e);
-  }
-
-  // 3. 一键初始化所有插件
-  if (workspace.value) {
-    try {
-      initPlugins(workspace.value, blocklyDiv.value as HTMLDivElement, options);
-      //console.log("Plugins initialized");
-    } catch (e) {
-      // console.error("Plugin init error:", e);
-    }
-
-    // 4. 监听系统深色/浅色模式切换
-    watchTheme(workspace.value);
+    setupLocale();
+    applyVariableTooltipMessages();
+    overrideMathRandomRangeMessages();
+    overrideProcedureMessages();
+    localizedContextMenu();
+    const options = { ...props.options };
+    if (!options.toolbox) options.toolbox = toRaw(blocklyToolbox.value);
+    const target = blocklyDiv.value!;
+    workspace.value = Blockly.inject(target, options);
+    initPlugins(workspace.value, target, options);
+    stopTheme = watchTheme(workspace.value);
     setupFlyoutLockBridge();
+  } catch {
+    emit("initialization-error");
   }
 });
 
 onBeforeUnmount(() => {
+  stopTheme?.();
   flyoutObserver?.disconnect();
   flyoutObserver = null;
 
@@ -515,6 +515,9 @@ onBeforeUnmount(() => {
   }
 
   window.removeEventListener("resize", scheduleLockButtonSync);
+  // The manager has already removed tool listeners and DOM controls.
+  workspace.value?.dispose();
+  workspace.value = null;
 });
 </script>
 
@@ -525,6 +528,44 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
+.tool-warning {
+  position: absolute;
+  z-index: 20;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(380px, calc(100% - 48px));
+  padding: 7px 12px;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  color: #34332e;
+  background: #fffaf0;
+  box-shadow: 0 3px 10px #0001;
+  border: 1px solid #eadaba;
+  border-radius: 10px;
+}
+
+.dark .tool-warning {
+  color: #f5eedf;
+  background: #302e27;
+  border-color: #64563a;
+}
+
+.tool-warning button {
+  padding: 4px;
+  flex: none;
+  border: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+}
+
 .blocklyDiv {
   height: 100%;
   width: 100%;
@@ -533,6 +574,9 @@ onBeforeUnmount(() => {
 
 /* --- Minimap 按钮样式 --- */
 .minimap-toggle-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
   position: absolute;
   top: 100px;
   right: 35px;

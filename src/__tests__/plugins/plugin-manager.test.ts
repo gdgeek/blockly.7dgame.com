@@ -169,4 +169,59 @@ describe("plugin manager lifecycle", () => {
     expect(pluginMocks.multiselect).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+
+  it("retries failed tools only, keeps siblings working and isolates disposal errors", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const backpack = disposable();
+    const search = disposable();
+    const gesture = disposable();
+    gesture.dispose.mockImplementation(() => {
+      throw new Error("stale document");
+    });
+    pluginMocks.backpack
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce(backpack);
+    pluginMocks.multiselect
+      .mockImplementationOnce(() => {
+        throw new Error("missing control");
+      })
+      .mockReturnValueOnce(disposable());
+    pluginMocks.search.mockReturnValue(search);
+    pluginMocks.multilineinputfield.mockReturnValueOnce(false);
+    pluginMocks.createWorkspaceControlHints.mockReturnValue(disposable());
+    pluginMocks.createWorkspaceGestureGuard.mockReturnValue(gesture);
+
+    let manager!: ReturnType<typeof usePluginManager>;
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          manager = usePluginManager();
+          return () => null;
+        },
+      })
+    );
+    manager.initPlugins(
+      {} as Blockly.WorkspaceSvg,
+      document.createElement("div")
+    );
+    expect(manager.failedPlugins.value).toEqual([
+      "backpack",
+      "multiselect",
+      "multiline",
+    ]);
+    expect(pluginMocks.createWorkspaceGestureGuard).toHaveBeenCalledOnce();
+    expect(pluginMocks.search).toHaveBeenCalledOnce();
+    manager.retryPlugins();
+    expect(manager.failedPlugins.value).toEqual([]);
+    expect(pluginMocks.backpack).toHaveBeenCalledTimes(2);
+    expect(pluginMocks.multiselect).toHaveBeenCalledTimes(2);
+    expect(pluginMocks.search).toHaveBeenCalledOnce();
+    wrapper.unmount();
+    expect(gesture.dispose).toHaveBeenCalledOnce();
+    expect(search.dispose).toHaveBeenCalledOnce();
+    expect(backpack.dispose).toHaveBeenCalledOnce();
+    manager.retryPlugins();
+    expect(pluginMocks.backpack).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });

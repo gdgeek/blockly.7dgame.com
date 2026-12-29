@@ -5,6 +5,7 @@
       id="blockly"
       :options="options"
       ref="editor"
+      @initialization-error="failInitialization"
     ></BlocklyComponent>
     <div v-if="options" class="build-version">{{ buildTime }}</div>
     <div v-else class="landing">
@@ -28,6 +29,7 @@
 import { ref, nextTick, computed, onBeforeUnmount } from "vue";
 import type * as Blockly from "blockly";
 import BlocklyComponent from "./components/BlocklyComponent.vue";
+import { workspaceLabels } from "./localization/workspaceTools";
 import "./blocks/stocks";
 import { upgradeTweenData } from "./utils/dataUpgrade";
 import { createWebMcpScriptRequestHandlers } from "./utils/webMcpScriptHandlers";
@@ -158,7 +160,6 @@ let workspaceRevision = 0;
 let activeHostSessionId: string | undefined;
 let activeWorkspace: Blockly.WorkspaceSvg | null = null;
 let lastWorkspaceSnapshot: WorkspaceSnapshot | null = null;
-const disposedWorkspaces = new WeakSet<Blockly.Workspace>();
 const editor = ref<InstanceType<typeof BlocklyComponent> | null>(null);
 const code = ref<CodeState>({
   lua: "",
@@ -518,10 +519,24 @@ const settlePendingSave = (
   }
 };
 
+// Invalidate the pending nextTick and workspace watch before reporting a
+// failure. Never publish an empty editor or allow a save after a failed INIT.
+const failInitialization = (): void => {
+  workspaceInitSequence += 1;
+  resetWorkspaceRuntime();
+  options.value = undefined;
+  postMessage(
+    "EVENT",
+    withHostSession({
+      event: "error",
+      message: workspaceLabels(window.lg).failed,
+    })
+  );
+};
+
 const doInit = (config: InitConfig): void => {
   const initSequence = ++workspaceInitSequence;
   resetWorkspaceRuntime();
-  console.log("doInit executed with role:", config.userInfo?.role);
   userInfo.value = config.userInfo || {};
   clearPendingSaveTimeout();
   saveCoordinator.reset();
@@ -552,23 +567,17 @@ const doInit = (config: InitConfig): void => {
     javascript: lastGeneratedCode.js,
     lua: lastGeneratedCode.lua,
   };
-  options.value = buildOptions(config.style, config.parameters, access.value);
+  const failCurrent = () => {
+    if (initSequence === workspaceInitSequence) failInitialization();
+  };
+  try {
+    options.value = buildOptions(config.style, config.parameters, access.value);
+  } catch {
+    failCurrent();
+    return;
+  }
   nextTick(() => {
     if (initSequence !== workspaceInitSequence) return;
-
-    const failInitialization = (error: unknown): void => {
-      if (initSequence !== workspaceInitSequence) return;
-      resetWorkspaceRuntime();
-      postMessage(
-        "EVENT",
-        withHostSession({
-          event: "error",
-          message: `脚本数据加载失败，已停止回写空工作区：${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        })
-      );
-    };
 
     try {
       oldValue = cloneWorkspaceValue(
@@ -608,25 +617,15 @@ const doInit = (config: InitConfig): void => {
               throw new Error("Blockly 工作区在初始化期间已被替换");
             }
             workspaceChangeListener.attach(workspace);
-          } catch (error) {
-            failInitialization(error);
+          } catch {
+            failCurrent();
           }
         },
-        () => {
-          if (initSequence !== workspaceInitSequence) return;
-          resetWorkspaceRuntime();
-          postMessage(
-            "EVENT",
-            withHostSession({
-              event: "error",
-              message: "Workspace failed to initialize within 5 seconds",
-            })
-          );
-        },
-        failInitialization
+        failCurrent,
+        failCurrent
       );
-    } catch (error) {
-      failInitialization(error);
+    } catch {
+      failCurrent();
     }
   });
 };
@@ -656,7 +655,6 @@ const dispatchWebMcpRequest = createWebMcpRequestDispatcher({
 
 // Register message handlers
 onMessage("INIT", (payload: unknown) => {
-  console.log("blockly-INIT received");
   const p = payload as { config?: InitConfig };
   if (p?.config) {
     doInit(p.config);
@@ -733,26 +731,17 @@ onMessage("THEME_CHANGE", (payload: unknown) => {
   }
 });
 
-onMessage("DESTROY", () => {
+const destroy = (): void => {
   workspaceInitSequence += 1;
-  const workspace = editor.value?.workspace;
   resetWorkspaceRuntime();
   clearPendingSaveTimeout();
   saveCoordinator.reset();
   queuedSaveRequestIds = [];
-  if (workspace && !disposedWorkspaces.has(workspace)) {
-    disposedWorkspaces.add(workspace);
-    workspace.dispose();
-  }
-});
+  options.value = undefined;
+};
 
-onBeforeUnmount(() => {
-  workspaceInitSequence += 1;
-  resetWorkspaceRuntime();
-  clearPendingSaveTimeout();
-  saveCoordinator.reset();
-  queuedSaveRequestIds = [];
-});
+onMessage("DESTROY", destroy);
+onBeforeUnmount(destroy);
 
 // eslint-disable-next-line no-unused-vars -- 保留用于调试和后续功能
 function luaCode(): void {

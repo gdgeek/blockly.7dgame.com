@@ -158,6 +158,7 @@ const mountComponent = (): {
     }),
     getToolbox: () => toolbox,
     removeChangeListener: workspaceRemoveChangeListener,
+    dispose: vi.fn(),
   };
 
   componentMocks.inject.mockImplementation((blocklyDiv: HTMLElement) => {
@@ -225,6 +226,26 @@ describe("BlocklyComponent flyout lock synchronization", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     document.body.replaceChildren();
+  });
+
+  it("reports an injection error immediately and does not start tools", () => {
+    componentMocks.inject.mockImplementationOnce(() => {
+      throw new Error("no renderer");
+    });
+    const wrapper = mount(BlocklyComponent);
+    expect(wrapper.emitted("initialization-error")).toHaveLength(1);
+    expect(componentMocks.initPlugins).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("stops theme listening and disposes the injected workspace exactly once", () => {
+    const stop = vi.fn();
+    componentMocks.watchTheme.mockReturnValueOnce(stop);
+    const { wrapper } = mountComponent();
+    const workspace = componentMocks.inject.mock.results[0].value;
+    wrapper.unmount();
+    expect(workspace.dispose).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it("coalesces observer and event updates into one non-recurring frame", () => {

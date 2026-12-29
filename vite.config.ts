@@ -41,6 +41,9 @@ export default defineConfig({
         {
           src: "node_modules/blockly/media/*",
           dest: "media",
+          // Blockly requests /media/<file> directly. Static Copy 4 otherwise
+          // preserves node_modules/blockly/media/ inside the destination.
+          rename: { stripBase: true },
         },
       ],
     }),

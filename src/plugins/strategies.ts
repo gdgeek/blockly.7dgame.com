@@ -13,7 +13,7 @@ interface PluginStrategies {
   backpack: (workspace: Blockly.WorkspaceSvg) => DisposablePlugin | null;
   multiselect: (workspace: Blockly.WorkspaceSvg) => DisposablePlugin | null;
   search: (workspace: Blockly.WorkspaceSvg) => DisposablePlugin | null;
-  multilineinputfield: () => void;
+  multilineinputfield: () => void | false;
 }
 
 interface PositionableDisposablePlugin extends DisposablePlugin {
@@ -133,7 +133,7 @@ export const strategies: PluginStrategies = {
     }
   },
 
-  multilineinputfield: (): void => {
+  multilineinputfield: (): void | false => {
     if (multilineInputFieldRegistered) return;
     try {
       registerFieldMultilineInput();
@@ -141,6 +141,7 @@ export const strategies: PluginStrategies = {
       console.log("MultilineInputField registered");
     } catch (e) {
       console.error("MultilineInputField register error:", e);
+      return false;
     }
   },
 };

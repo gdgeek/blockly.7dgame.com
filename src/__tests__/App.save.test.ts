@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => {
       (payload: unknown, message?: { id: string }) => void
     >(),
     postMessage: vi.fn(),
+    failRenderer: false,
+    buildOptions: vi.fn(() => ({ media: "media/", toolbox: {} })),
     postResponse: vi.fn(),
     saveWorkspace: vi.fn(),
     loadWorkspaceForInit: vi.fn(),
@@ -35,12 +37,16 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/blocks/stocks", () => ({}));
 
 vi.mock("@/components/BlocklyComponent.vue", async () => {
-  const { defineComponent, h } = await import("vue");
+  const { defineComponent, h, onMounted } = await import("vue");
   return {
     default: defineComponent({
       name: "BlocklyComponent",
-      setup(_props, { expose }) {
+      emits: ["initialization-error"],
+      setup(_props, { expose, emit }) {
         expose({ workspace: mocks.workspace });
+        onMounted(() => {
+          if (mocks.failRenderer) emit("initialization-error");
+        });
         return () => h("div", { "data-test": "mock-blockly" });
       },
     }),
@@ -66,7 +72,7 @@ vi.mock("@/composables/useCodeGenerator", () => ({
 
 vi.mock("@/composables/useToolboxSetup", () => ({
   useToolboxSetup: () => ({
-    buildOptions: vi.fn(() => ({ media: "media/", toolbox: {} })),
+    buildOptions: mocks.buildOptions,
   }),
 }));
 
@@ -189,6 +195,7 @@ describe("App save orchestration", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mocks.handlers.clear();
+    mocks.failRenderer = false;
     mocks.postMessage.mockReset();
     mocks.postResponse.mockReset();
     mocks.saveWorkspace.mockReset();
@@ -216,6 +223,59 @@ describe("App save orchestration", () => {
     mocks.handlers.get("DESTROY")?.(undefined);
     vi.clearAllTimers();
     vi.useRealTimers();
+  });
+
+  it.each(["renderer", "toolbox"])(
+    "reports failed %s startup once, without waiting or accepting a save",
+    async (failure) => {
+      if (failure === "renderer") mocks.failRenderer = true;
+      else
+        mocks.buildOptions.mockImplementationOnce(() => {
+          throw new Error("unexpected config with user data");
+        });
+      const wrapper = await mountInitializedApp({
+        hostSessionId: "failed-session",
+      });
+      expect(mocks.watchWorkspaceReady).not.toHaveBeenCalled();
+      expect(mocks.postMessage).toHaveBeenCalledOnce();
+      expect(mocks.postMessage).toHaveBeenCalledWith(
+        "EVENT",
+        expect.objectContaining({
+          event: "error",
+          hostSessionId: "failed-session",
+          message: expect.not.stringContaining("user data"),
+        })
+      );
+      requestSave("failed-session");
+      expect(lastResponse()).toMatchObject({ action: "save-error" });
+      wrapper.unmount();
+    }
+  );
+
+  it("ignores stale failure callbacks after a newer workspace has loaded", async () => {
+    let timeout!: () => void;
+    mocks.watchWorkspaceReady.mockImplementationOnce(
+      (_ref, _data, _ready, callback) => {
+        timeout = callback;
+      }
+    );
+    const wrapper = await mountInitializedApp({ hostSessionId: "old" });
+    mocks.handlers.get("INIT")?.({
+      config: {
+        style: "base meta",
+        parameters: {},
+        data: {},
+        hostSessionId: "new",
+        userInfo: {},
+      },
+    });
+    await flushPromises();
+    mocks.postMessage.mockClear();
+    timeout();
+    expect(mocks.postMessage).not.toHaveBeenCalled();
+    requestSave("new");
+    expect(lastResponse().action).not.toBe("save-error");
+    wrapper.unmount();
   });
 
   it("saves validation violations as warnings instead of blocking", async () => {
