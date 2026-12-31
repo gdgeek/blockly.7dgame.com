@@ -1,3 +1,4 @@
+import { ExhibitHologram, VideoKey } from "./exhibit_hologram";
 import Type from "./type";
 import LineExecute from "./line_execute";
 import Entity from "./entity";
@@ -24,18 +25,16 @@ void EntityUnxploded;
 void EntityMovable;
 void EntityAllmovable;
 
-const Setup = (
-  toolbox: Toolbox,
-  parameters: unknown,
-  access: Access
-): void => {
+const Setup = (toolbox: Toolbox, parameters: unknown, access: Access): void => {
   // 根据用户角色过滤内容
   const contents = [
     Entity.toolbox,
     //  LineExecute.toolbox,
     // TweenExecute.toolbox,
     VisualExecute.toolbox,
-    ...(access?.atLeast?.(ROLES.ADMIN) ? [PlayParticle.toolbox, NodeMotion.toolbox] : []),
+    ...(access?.atLeast?.(ROLES.ADMIN)
+      ? [PlayParticle.toolbox, VideoKey.toolbox, NodeMotion.toolbox]
+      : []),
     // EntityExplode.toolbox,
     // EntityUnxploded.toolbox
     VisualTooltip.toolbox,
@@ -55,6 +54,9 @@ const Setup = (
   RegisterData(Entity as BlockDefinition, parameters);
   RegisterData(VisualExecute as BlockDefinition, parameters);
   RegisterData(PlayParticle, parameters);
+  // Decode older workspaces without offering a second toolbox entry.
+  RegisterData(ExhibitHologram, parameters);
+  RegisterData(VideoKey, parameters);
   RegisterData(NodeMotion, parameters);
   RegisterData(VisualTooltip as BlockDefinition, parameters);
   RegisterData(VisualTooltips as BlockDefinition, parameters);
