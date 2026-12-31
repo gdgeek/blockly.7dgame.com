@@ -16,13 +16,16 @@ const oppositeDirections = new Map([
   ["5", "2"],
 ]);
 
-export function oppositeDissolveDirection(direction: string): string | undefined {
+export function oppositeDissolveDirection(
+  direction: string
+): string | undefined {
   return oppositeDirections.get(direction);
 }
 
 export function fadeDuration(block: BlocklyBlock): number {
   const effect = block.getFieldValue?.("EFFECT");
-  if (effect !== "fade" && effect !== "dissolve") return 0;
+  if (effect !== "fade" && effect !== "scale" && effect !== "dissolve")
+    return 0;
   const field = effect === "dissolve" ? "DISSOLVE_DURATION" : "DURATION";
   const value = Number(block.getFieldValue(field) ?? NaN);
   if (Number.isFinite(value)) {
@@ -33,9 +36,11 @@ export function fadeDuration(block: BlocklyBlock): number {
 
 export function transitionArguments(
   block: BlocklyBlock,
-  duration = fadeDuration(block),
+  duration = fadeDuration(block)
 ): string {
   if (!duration) return "";
+  if (block.getFieldValue("EFFECT") === "scale")
+    return `, ${duration}, "scale"`;
   if (block.getFieldValue("EFFECT") !== "dissolve") return `, ${duration}`;
   const direction = block.getFieldValue("DISSOLVE_DIRECTION");
   const reverse = oppositeDissolveDirection(direction);
@@ -87,22 +92,25 @@ const block: BlockDefinition = {
         this.jsonInit(json);
         const zh = window.lg === "zh-CN" || window.lg === "zh-TW";
         const durationLabel = zh ? "时长（秒）" : "Duration (seconds)";
-        const canAuthor = (parameters as { tourismAuthoring?: boolean } | null)?.tourismAuthoring !== false;
+        const canAuthor =
+          (parameters as { tourismAuthoring?: boolean } | null)
+            ?.tourismAuthoring !== false;
         const effectSettings = this.appendDummyInput("EFFECT_SETTINGS")
           .appendField(zh ? "过渡" : "Transition")
           .appendField(
             new Blockly.FieldDropdown([
               [zh ? "无" : "None", "instant"],
               [zh ? "渐变" : "Fade", "fade"],
+              [zh ? "缩放" : "Scale", "scale"],
               [zh ? "溶解" : "Dissolve", "dissolve"],
             ]),
-            "EFFECT",
+            "EFFECT"
           );
         const duration = this.appendDummyInput("FADE_SETTINGS")
           .appendField(durationLabel)
           .appendField(
             new Blockly.FieldNumber(0.5, 0.1, 12.7, 0.1),
-            "DURATION",
+            "DURATION"
           );
         const directions = this.appendDummyInput("DISSOLVE_SETTINGS")
           .appendField(
@@ -114,21 +122,22 @@ const block: BlockDefinition = {
               [zh ? "从中间往四周" : "Center outward", "2"],
               [zh ? "从四周往中间" : "Outside inward", "5"],
             ]),
-            "DISSOLVE_DIRECTION",
+            "DISSOLVE_DIRECTION"
           )
           .appendField(durationLabel)
           .appendField(
             new Blockly.FieldNumber(defaultDissolveDuration, 0.1, 12.7, 0.1),
-            "DISSOLVE_DURATION",
+            "DISSOLVE_DURATION"
           );
         this.moveInputBefore("DISSOLVE_SETTINGS", "FADE_SETTINGS");
         this.setInputsInline(true);
         const update = () => {
           const effect = this.getFieldValue("EFFECT");
           const expanded = canAuthor && !this.isCollapsed();
-          const visible = expanded && effect === "fade";
+          const visible = expanded && (effect === "fade" || effect === "scale");
           const showDirections = expanded && effect === "dissolve";
-          if (effectSettings.isVisible() !== expanded) effectSettings.setVisible(expanded);
+          if (effectSettings.isVisible() !== expanded)
+            effectSettings.setVisible(expanded);
           if (directions.isVisible() !== showDirections) {
             directions.setVisible(showDirections);
             if ((this as Blockly.BlockSvg).rendered)
@@ -147,11 +156,11 @@ const block: BlockDefinition = {
     return data;
   },
   getJavascript(
-    _parameters: unknown,
+    _parameters: unknown
   ): (block: BlocklyBlock, generator: BlocklyGenerator) => string {
     const script = function (
       block: BlocklyBlock,
-      generator: BlocklyGenerator,
+      generator: BlocklyGenerator
     ): string {
       const value_entity =
         generator.valueToCode(block, "entity", generator.ORDER_NONE) ||
@@ -166,11 +175,11 @@ const block: BlockDefinition = {
     return script;
   },
   getLua(
-    _parameters: unknown,
+    _parameters: unknown
   ): (block: BlocklyBlock, generator: BlocklyGenerator) => string {
     const lua = function (
       block: BlocklyBlock,
-      generator: BlocklyGenerator,
+      generator: BlocklyGenerator
     ): string {
       const value_entity =
         generator.valueToCode(block, "entity", generator.ORDER_NONE) || "nil";
