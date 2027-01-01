@@ -12,11 +12,13 @@ describe("video playback subtitle options", () => {
 
   beforeEach(() => {
     const parameters = {
-      resource: { video: [
-        { uuid: "narration", name: "讲解", hasSubtitles: true },
-        { uuid: "effect", name: "音效", hasSubtitles: false },
-        { uuid: "legacy", name: "旧音频" },
-      ] },
+      resource: {
+        video: [
+          { uuid: "narration", name: "讲解", hasSubtitles: true },
+          { uuid: "effect", name: "音效", hasSubtitles: false },
+          { uuid: "legacy", name: "旧音频" },
+        ],
+      },
     };
     RegisterData(VideoEntity, parameters);
     RegisterData(PlayVideo, parameters);
@@ -41,9 +43,8 @@ describe("video playback subtitle options", () => {
         valueToCode: () => "videoHandle",
         statementToCode: () => "",
       } as BlocklyGenerator;
-      const code = () => definition.getLua(null)(
-        playback as unknown as BlocklyBlock, generator
-      );
+      const code = () =>
+        definition.getLua(null)(playback as unknown as BlocklyBlock, generator);
 
       playback.setFieldValue("show", "SUBTITLE");
       expect(JSON.stringify(code())).toContain("show");
@@ -56,7 +57,9 @@ describe("video playback subtitle options", () => {
 
       const saved = Blockly.serialization.workspaces.save(workspace);
       Blockly.serialization.workspaces.load(saved, workspace);
-      const restored = workspace.getAllBlocks(false).find(block => block.type === type)!;
+      const restored = workspace
+        .getAllBlocks(false)
+        .find((block) => block.type === type)!;
       expect(restored.getFieldValue("SUBTITLE")).toBe("show");
       expect(restored.getInput("SUBTITLE_SETTINGS")!.isVisible()).toBe(false);
       const restoredSound = restored.getInputTargetBlock("video")!;
@@ -70,32 +73,91 @@ describe("video playback subtitle options", () => {
     }
   );
 
-  it.each(["play_video", "play_video_task"])("%s migrates inherit to show and exposes only show/hide", (type) => {
-    Blockly.serialization.workspaces.load({
-      blocks: { languageVersion: 0, blocks: [{
-        type, fields: { SUBTITLE: "inherit" },
-        inputs: { video: { block: { type: "video_entity", fields: { Video: "narration" } } } },
-      }] },
-    }, workspace);
-    const playback = workspace.getTopBlocks(false)[0];
-    const dropdown = playback.getField("SUBTITLE") as Blockly.FieldDropdown;
-    expect(dropdown.getOptions(false).map(option => option[1])).toEqual(["show", "hide"]);
-    expect(playback.getFieldValue("SUBTITLE")).toBe("show");
-    const definition = type === "play_video" ? PlayVideo : PlayVideoTask;
-    const generator = { ORDER_NONE: 99, valueToCode: () => "mediaHandle", statementToCode: () => "" } as BlocklyGenerator;
-    expect(JSON.stringify(definition.getLua(null)(playback as unknown as BlocklyBlock, generator))).toContain("show");
-    playback.setFieldValue("hide", "SUBTITLE");
-    expect(JSON.stringify(definition.getLua(null)(playback as unknown as BlocklyBlock, generator))).toContain("hide");
-    expect(JSON.stringify(definition.getJavascript(null)(playback as unknown as BlocklyBlock, generator))).toContain("hide");
-  });
+  it.each(["play_video", "play_video_task"])(
+    "%s migrates inherit to show and exposes only show/hide",
+    (type) => {
+      Blockly.serialization.workspaces.load(
+        {
+          blocks: {
+            languageVersion: 0,
+            blocks: [
+              {
+                type,
+                fields: { SUBTITLE: "inherit" },
+                inputs: {
+                  video: {
+                    block: {
+                      type: "video_entity",
+                      fields: { Video: "narration" },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
+        workspace
+      );
+      const playback = workspace.getTopBlocks(false)[0];
+      const dropdown = playback.getField("SUBTITLE") as Blockly.FieldDropdown;
+      expect(dropdown.getOptions(false).map((option) => option[1])).toEqual([
+        "show",
+        "hide",
+      ]);
+      expect(playback.getFieldValue("SUBTITLE")).toBe("show");
+      const definition = type === "play_video" ? PlayVideo : PlayVideoTask;
+      const generator = {
+        ORDER_NONE: 99,
+        valueToCode: () => "mediaHandle",
+        statementToCode: () => "",
+      } as BlocklyGenerator;
+      expect(
+        JSON.stringify(
+          definition.getLua(null)(
+            playback as unknown as BlocklyBlock,
+            generator
+          )
+        )
+      ).toContain("show");
+      playback.setFieldValue("hide", "SUBTITLE");
+      expect(
+        JSON.stringify(
+          definition.getLua(null)(
+            playback as unknown as BlocklyBlock,
+            generator
+          )
+        )
+      ).toContain("hide");
+      expect(
+        JSON.stringify(
+          definition.getJavascript(null)(
+            playback as unknown as BlocklyBlock,
+            generator
+          )
+        )
+      ).toContain("hide");
+    }
+  );
 
   it("loads legacy blocks without a subtitle field and omits an override", () => {
-    Blockly.serialization.workspaces.load({
-      blocks: { languageVersion: 0, blocks: [{
-        type: "play_video",
-        inputs: { video: { block: { type: "video_entity", fields: { Sound: "legacy" } } } },
-      }] },
-    }, workspace);
+    Blockly.serialization.workspaces.load(
+      {
+        blocks: {
+          languageVersion: 0,
+          blocks: [
+            {
+              type: "play_video",
+              inputs: {
+                video: {
+                  block: { type: "video_entity", fields: { Sound: "legacy" } },
+                },
+              },
+            },
+          ],
+        },
+      },
+      workspace
+    );
     const playback = workspace.getTopBlocks(false)[0];
     const result = PlayVideo.getLua(null)(playback as unknown as BlocklyBlock, {
       ORDER_NONE: 99,

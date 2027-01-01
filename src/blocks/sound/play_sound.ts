@@ -69,7 +69,11 @@ const block: BlockDefinition = {
         ).getSurroundParent()?.type === "action_trigger";
       const subtitle = subtitleOverride(block);
       const code = `await sound.play(${sound}${
-        subtitle ? `, ${Boolean(isInActionTrigger)}, "${subtitle}"` : isInActionTrigger ? ", true" : ""
+        subtitle
+          ? `, ${Boolean(isInActionTrigger)}, "${subtitle}"`
+          : isInActionTrigger
+            ? ", true"
+            : ""
       });\n`;
       return code;
     };

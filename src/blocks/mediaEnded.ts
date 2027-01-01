@@ -12,10 +12,11 @@ interface MediaParameters {
 export function mediaEnded(
   kind: "sound" | "video",
   category: { name: string; colour: number },
-  label: string,
+  label: string
 ): BlockDefinition {
   const type = kind + "_ended";
-  const eventKey = (uuid: string) => JSON.stringify("@" + kind + "-ended:" + uuid);
+  const eventKey = (uuid: string) =>
+    JSON.stringify("@" + kind + "-ended:" + uuid);
 
   return {
     title: type,
@@ -35,7 +36,7 @@ export function mediaEnded(
                 type: "field_dropdown",
                 name: category.name,
                 options: resources.length
-                  ? resources.map(resource => [resource.name, resource.uuid])
+                  ? resources.map((resource) => [resource.name, resource.uuid])
                   : [[`请选择${label}`, ""]],
               },
               { type: "input_dummy" },

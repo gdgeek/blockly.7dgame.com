@@ -21,7 +21,15 @@ function Register(parameters: unknown): void {
 
 function Setup(toolbox: Toolbox, parameters: unknown) {
   const { tourismAuthoring } = parameters as { tourismAuthoring?: boolean };
-  SetupIt({ ...Category, contents: tourismAuthoring ? [...Category.contents, ReadTransform.toolbox] : Category.contents }, Register)(toolbox, parameters);
+  SetupIt(
+    {
+      ...Category,
+      contents: tourismAuthoring
+        ? [...Category.contents, ReadTransform.toolbox]
+        : Category.contents,
+    },
+    Register
+  )(toolbox, parameters);
   RegisterData(ReadTransform, parameters);
 }
 export { Setup };

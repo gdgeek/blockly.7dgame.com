@@ -35,7 +35,9 @@ function Setup(toolbox: Toolbox, parameters: unknown): void {
   const { tourismAuthoring } = parameters as { tourismAuthoring?: boolean };
   toolbox.contents.push({
     ...Category,
-    contents: tourismAuthoring ? [...Category.contents, SoundEnded.toolbox] : Category.contents,
+    contents: tourismAuthoring
+      ? [...Category.contents, SoundEnded.toolbox]
+      : Category.contents,
   });
   Register(parameters);
   RegisterData(SoundEnded, parameters);

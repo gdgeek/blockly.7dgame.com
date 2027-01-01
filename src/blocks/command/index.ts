@@ -19,7 +19,12 @@ function Register(parameters: unknown): void {
 
 function Setup(toolbox: Toolbox, parameters: unknown): void {
   const admin = (parameters as { tourismAuthoring?: boolean }).tourismAuthoring;
-  toolbox.contents.push({ ...Category, contents: admin ? [...Category.contents, ConditionalVoiceTrigger.toolbox] : Category.contents });
+  toolbox.contents.push({
+    ...Category,
+    contents: admin
+      ? [...Category.contents, ConditionalVoiceTrigger.toolbox]
+      : Category.contents,
+  });
   Register(parameters);
   RegisterData(ConditionalVoiceTrigger, parameters);
 }

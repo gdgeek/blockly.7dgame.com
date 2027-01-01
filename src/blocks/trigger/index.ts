@@ -27,7 +27,16 @@ function Register(parameters: unknown): void {
   // RegisterData(ActionExecute, parameters);
 }
 const Setup = (toolbox: import("../helper").Toolbox, parameters: unknown) => {
-  const authoring = (parameters as { tourismAuthoring?: boolean }).tourismAuthoring;
-  SetupIt({ ...Category, contents: authoring ? [...Category.contents, DestroyTrigger.toolbox] : Category.contents }, Register)(toolbox, parameters);
+  const authoring = (parameters as { tourismAuthoring?: boolean })
+    .tourismAuthoring;
+  SetupIt(
+    {
+      ...Category,
+      contents: authoring
+        ? [...Category.contents, DestroyTrigger.toolbox]
+        : Category.contents,
+    },
+    Register
+  )(toolbox, parameters);
 };
 export { Setup };

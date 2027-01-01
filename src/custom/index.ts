@@ -190,7 +190,8 @@ const setup = (style: string, parameters: unknown, access: Access): Toolbox => {
     //toolbox.contents.push(DataCategory)
   }
   toolbox.contents.push(sep);
-  if (style.includes("meta") || style.includes("verse")) SetupSubtitles(toolbox, parameters, tourismAuthoring);
+  if (style.includes("meta") || style.includes("verse"))
+    SetupSubtitles(toolbox, parameters, tourismAuthoring);
   toolbox.contents.push(Variable);
   toolbox.contents.push(Procedure);
 

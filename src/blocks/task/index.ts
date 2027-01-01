@@ -66,8 +66,21 @@ function RegisterLite(parameters: unknown): void {
 }
 
 function Setup(toolbox: Toolbox, parameters: unknown) {
-  const authoring = (parameters as { tourismAuthoring?: boolean }).tourismAuthoring;
-  SetupIt({ ...FullCategory, contents: authoring ? [...FullCategory.contents, StartParallelLoop.toolbox, StopParallelLoop.toolbox] : FullCategory.contents }, RegisterFull)(toolbox, parameters);
+  const authoring = (parameters as { tourismAuthoring?: boolean })
+    .tourismAuthoring;
+  SetupIt(
+    {
+      ...FullCategory,
+      contents: authoring
+        ? [
+            ...FullCategory.contents,
+            StartParallelLoop.toolbox,
+            StopParallelLoop.toolbox,
+          ]
+        : FullCategory.contents,
+    },
+    RegisterFull
+  )(toolbox, parameters);
   RegisterData(StartParallelLoop, parameters);
   RegisterData(StopParallelLoop, parameters);
 }

@@ -94,12 +94,12 @@ describe("voice trigger resource labels and event keys", () => {
         parseJavaScript(code.js, {
           ecmaVersion: "latest",
           sourceType: "script",
-        }),
+        })
       ).not.toThrow();
       expect(() =>
-        luaparse.parse(code.lua, { comments: false, luaVersion: "5.3" }),
+        luaparse.parse(code.lua, { comments: false, luaVersion: "5.3" })
       ).not.toThrow();
-    },
+    }
   );
 
   it("preserves the selected UUID and both generated scripts when only the phrase changes", () => {
@@ -142,7 +142,7 @@ describe("voice trigger resource labels and event keys", () => {
       field.setValue(uuid);
       expect(field.getText()).toBe(label);
       expect(field.getValue()).toBe(uuid);
-    },
+    }
   );
 
   it.each([
@@ -166,7 +166,7 @@ describe("voice trigger resource labels and event keys", () => {
       field.setValue(uuid);
       expect(field.getText()).toBe(uuid);
       expect(field.getValue()).toBe(uuid);
-    },
+    }
   );
 
   it("accepts canonical action names with pinyin without legacy localization", () => {
@@ -190,7 +190,7 @@ describe("voice trigger resource labels and event keys", () => {
         ["none", ""],
         ["scaleUp", uuid],
       ]);
-    },
+    }
   );
 
   it("keeps the UUID and generated scripts while reopened resources move between all three formats", () => {

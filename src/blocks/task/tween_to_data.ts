@@ -27,7 +27,15 @@ const block: BlockDefinition = {
         {
           type: "input_value",
           name: "From",
-          check: ["Entity", "Video", "Picture", "Polygen", "Text", "Voxel", "Sound"],
+          check: [
+            "Entity",
+            "Video",
+            "Picture",
+            "Polygen",
+            "Text",
+            "Voxel",
+            "Sound",
+          ],
         },
         {
           type: "input_value",

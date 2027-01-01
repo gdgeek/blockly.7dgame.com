@@ -20,12 +20,22 @@ const block: BlockDefinition = {
         };
         current.jsonInit({
           type: data.name,
-          message0: window.lg.startsWith("zh") ? "读取节点 %1 的位置、旋转和大小" : "read local transform of %1",
+          message0: window.lg.startsWith("zh")
+            ? "读取节点 %1 的位置、旋转和大小"
+            : "read local transform of %1",
           args0: [
             {
               type: "input_value",
               name: "entity",
-              check: ["Entity", "Video", "Picture", "Polygen", "Text", "Voxel", "Sound"],
+              check: [
+                "Entity",
+                "Video",
+                "Picture",
+                "Polygen",
+                "Text",
+                "Voxel",
+                "Sound",
+              ],
             },
           ],
           inputsInline: false,

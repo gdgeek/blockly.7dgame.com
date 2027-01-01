@@ -421,24 +421,51 @@ describe("subtitle blocks", () => {
   it("defaults old playback blocks to showing subtitles without node inheritance", () => {
     const generator = createGenerator({ sound: 'handleSound("guide")' });
     const oldBlock = createBlock({}, { getSurroundParent: () => null });
-    expect(PlaySound.getLua(null)(oldBlock, generator)).toBe('_G.sound.play(handleSound("guide"), "show")\n');
-    expect(PlaySound.getJavascript(null)(oldBlock, generator)).toBe('await sound.play(handleSound("guide"), false, "show");\n');
-    const muted = createBlock({ SUBTITLE: "hide" }, { getSurroundParent: () => ({ type: "action_trigger" }) });
-    expect(PlaySound.getLua(null)(muted, generator)).toBe('_G.sound.play(handleSound("guide"), "hide")\n');
-    expect(PlaySound.getJavascript(null)(muted, generator)).toBe('await sound.play(handleSound("guide"), true, "hide");\n');
-    expect(PlaySoundTask.getLua(null)(muted, generator)).toEqual(['_G.sound.play_task(handleSound("guide"), "hide")', 99]);
+    expect(PlaySound.getLua(null)(oldBlock, generator)).toBe(
+      '_G.sound.play(handleSound("guide"), "show")\n'
+    );
+    expect(PlaySound.getJavascript(null)(oldBlock, generator)).toBe(
+      'await sound.play(handleSound("guide"), false, "show");\n'
+    );
+    const muted = createBlock(
+      { SUBTITLE: "hide" },
+      { getSurroundParent: () => ({ type: "action_trigger" }) }
+    );
+    expect(PlaySound.getLua(null)(muted, generator)).toBe(
+      '_G.sound.play(handleSound("guide"), "hide")\n'
+    );
+    expect(PlaySound.getJavascript(null)(muted, generator)).toBe(
+      'await sound.play(handleSound("guide"), true, "hide");\n'
+    );
+    expect(PlaySoundTask.getLua(null)(muted, generator)).toEqual([
+      '_G.sound.play_task(handleSound("guide"), "hide")',
+      99,
+    ]);
   });
 
   it("generates standalone subtitle actions without an audio node", () => {
     const [show, hide, mode] = subtitleBlocks;
     const fields = createBlock({ MODE: "stack" });
-    const generator = createGenerator({ TEXT: '"欢迎来到隆兴寺"', SECONDS: "3" });
-    expect(show.getLua(null)(fields, generator)).toBe('_G.sound.show_subtitle("欢迎来到隆兴寺", 3)\n');
-    expect(hide.getLua(null)(fields, generator)).toBe("_G.sound.hide_subtitle()\n");
-    expect(mode.getLua(null)(fields, generator)).toBe("_G.sound.subtitle_mode(true)\n");
+    const generator = createGenerator({
+      TEXT: '"欢迎来到隆兴寺"',
+      SECONDS: "3",
+    });
+    expect(show.getLua(null)(fields, generator)).toBe(
+      '_G.sound.show_subtitle("欢迎来到隆兴寺", 3)\n'
+    );
+    expect(hide.getLua(null)(fields, generator)).toBe(
+      "_G.sound.hide_subtitle()\n"
+    );
+    expect(mode.getLua(null)(fields, generator)).toBe(
+      "_G.sound.subtitle_mode(true)\n"
+    );
     for (const block of subtitleBlocks) {
-      expectValidJavaScript(expectString(block.getJavascript(null)(fields, generator)));
-      expect(() => luaparse.parse(expectString(block.getLua(null)(fields, generator)))).not.toThrow();
+      expectValidJavaScript(
+        expectString(block.getJavascript(null)(fields, generator))
+      );
+      expect(() =>
+        luaparse.parse(expectString(block.getLua(null)(fields, generator)))
+      ).not.toThrow();
     }
   });
 });

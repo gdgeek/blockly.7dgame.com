@@ -105,7 +105,7 @@ const block: BlockDefinition = {
                 if (type === "Voice") {
                   const hasPhrase = Object.prototype.hasOwnProperty.call(
                     entry,
-                    "phrase",
+                    "phrase"
                   );
                   const custom =
                     hasPhrase ||
@@ -156,16 +156,18 @@ const block: BlockDefinition = {
     return data;
   },
   getJavascript(
-    _parameters: unknown,
+    _parameters: unknown
   ): (block: BlocklyBlock, generator: BlocklyGenerator) => string {
     const javascript = function (
       block: BlocklyBlock,
-      generator: BlocklyGenerator,
+      generator: BlocklyGenerator
     ): string {
       const dropdown_option = block.getFieldValue("Voice");
       const statements_content = generator.statementToCode(block, "content");
       const eventKey = quoteJavaScriptString(`@${dropdown_option}`);
-      const condition = block.type === "conditional_voice_trigger" && generator.valueToCode(block, "WHEN", generator.ORDER_NONE);
+      const condition =
+        block.type === "conditional_voice_trigger" &&
+        generator.valueToCode(block, "WHEN", generator.ORDER_NONE);
       const code = `
   meta[${eventKey}] = async function(parameter) {
     ${condition ? `if (!(${condition})) return;` : ""}
@@ -179,11 +181,11 @@ const block: BlockDefinition = {
     return javascript;
   },
   getLua(
-    _parameters: unknown,
+    _parameters: unknown
   ): (block: BlocklyBlock, generator: BlocklyGenerator) => string {
     const lua = function (
       block: BlocklyBlock,
-      generator: BlocklyGenerator,
+      generator: BlocklyGenerator
     ): string {
       const dropdown_option = block.getFieldValue("Voice");
       const statements_content = generator.statementToCode(block, "content");
@@ -204,11 +206,18 @@ const block: BlockDefinition = {
   is_playing = false\n\
 end\n";
 
-      const condition = block.type === "conditional_voice_trigger" && generator.valueToCode(block, "WHEN", generator.ORDER_NONE);
+      const condition =
+        block.type === "conditional_voice_trigger" &&
+        generator.valueToCode(block, "WHEN", generator.ORDER_NONE);
       if (!condition) return code;
       const guard = quoteLuaString("allow:" + dropdown_option);
-      return `meta[${guard}] = function() return ${condition} end\n` +
-        code.replace("  is_playing = true", `  if not meta[${guard}]() then return end\n  is_playing = true`);
+      return (
+        `meta[${guard}] = function() return ${condition} end\n` +
+        code.replace(
+          "  is_playing = true",
+          `  if not meta[${guard}]() then return end\n  is_playing = true`
+        )
+      );
     };
     return lua;
   },
@@ -224,11 +233,19 @@ export const ConditionalVoiceTrigger: BlockDefinition = {
   toolbox: { kind: "block", type: "conditional_voice_trigger" },
   getBlock(parameters) {
     const base = block.getBlockJson!(parameters) as { args0: object[] };
-    return { init(this: { jsonInit(json: object): void }) {
-      this.jsonInit({ ...base, type: "conditional_voice_trigger",
-        message0: "语音指令 %1 仅当 %4 %2 %3",
-        args0: [...base.args0, { type: "input_value", name: "WHEN", check: "Boolean" }] });
-    } };
+    return {
+      init(this: { jsonInit(json: object): void }) {
+        this.jsonInit({
+          ...base,
+          type: "conditional_voice_trigger",
+          message0: "语音指令 %1 仅当 %4 %2 %3",
+          args0: [
+            ...base.args0,
+            { type: "input_value", name: "WHEN", check: "Boolean" },
+          ],
+        });
+      },
+    };
   },
 };
 

@@ -7,9 +7,18 @@ import "../../localization";
 describe("tourism authoring visibility", () => {
   it.each(Object.values(ROLES))("filters the toolbox for %s", (role) => {
     window.lg = "zh-CN";
-    const toolbox = JSON.stringify(setup("base-meta", {}, new Access({ role })));
+    const toolbox = JSON.stringify(
+      setup("base-meta", {}, new Access({ role }))
+    );
     const allowed = role === ROLES.ADMIN || role === ROLES.ROOT;
-    for (const block of ["play_particle", "set_palm_model", "clear_palm_model", "show_subtitle", "hide_subtitle", "subtitle_display_mode"]) {
+    for (const block of [
+      "play_particle",
+      "set_palm_model",
+      "clear_palm_model",
+      "show_subtitle",
+      "hide_subtitle",
+      "subtitle_display_mode",
+    ]) {
       expect(toolbox.includes(`"type":"${block}"`)).toBe(allowed);
     }
     for (const block of ["visual_execute", "play_sound", "play_video"]) {

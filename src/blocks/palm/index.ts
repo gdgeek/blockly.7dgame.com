@@ -14,21 +14,42 @@ function definition(clear: boolean): BlockDefinition {
       return {
         type: block.title,
         message0: clear
-          ? (zh ? "清空 %1 掌中宝" : "clear %1 palm exhibit")
-          : (zh ? "设置 %1 掌中宝展品为 %2" : "set %1 palm exhibit to %2"),
+          ? zh
+            ? "清空 %1 掌中宝"
+            : "clear %1 palm exhibit"
+          : zh
+            ? "设置 %1 掌中宝展品为 %2"
+            : "set %1 palm exhibit to %2",
         args0: [
-          { type: "field_dropdown", name: "HAND", options: [
-            [zh ? "右手" : "right", "right"], [zh ? "左手" : "left", "left"],
-          ] },
-          ...(clear ? [] : [{ type: "input_value", name: "polygen", check: ["Polygen", "Picture"] }]),
+          {
+            type: "field_dropdown",
+            name: "HAND",
+            options: [
+              [zh ? "右手" : "right", "right"],
+              [zh ? "左手" : "left", "left"],
+            ],
+          },
+          ...(clear
+            ? []
+            : [
+                {
+                  type: "input_value",
+                  name: "polygen",
+                  check: ["Polygen", "Picture"],
+                },
+              ]),
         ],
         inputsInline: true,
         previousStatement: null,
         nextStatement: null,
         colour: Type.colour,
         tooltip: clear
-          ? (zh ? "清空所选手的掌中宝。" : "Clear the exhibit on the selected hand.")
-          : (zh ? "替换所选手上的展品。图片朝向观众，模型自旋转。手离开视野时隐藏。" : "Replace this hand’s exhibit. Pictures face the viewer and models spin. The exhibit hides when tracking is lost."),
+          ? zh
+            ? "清空所选手的掌中宝。"
+            : "Clear the exhibit on the selected hand."
+          : zh
+            ? "替换所选手上的展品。图片朝向观众，模型自旋转。手离开视野时隐藏。"
+            : "Replace this hand’s exhibit. Pictures face the viewer and models spin. The exhibit hides when tracking is lost.",
         helpUrl: "",
       };
     },
@@ -64,13 +85,18 @@ function definition(clear: boolean): BlockDefinition {
 export const SetPalmModel = definition(false);
 export const ClearPalmModel = definition(true);
 
-export function Setup(toolbox: Toolbox, parameters: unknown, authoring: boolean) {
+export function Setup(
+  toolbox: Toolbox,
+  parameters: unknown,
+  authoring: boolean
+) {
   RegisterData(SetPalmModel, parameters);
   RegisterData(ClearPalmModel, parameters);
-  if (authoring) toolbox.contents.push({
-    kind: "category",
-    name: window.lg.startsWith("zh") ? "掌中宝" : "Palm exhibits",
-    colour: Type.colour,
-    contents: [SetPalmModel.toolbox, ClearPalmModel.toolbox],
-  });
+  if (authoring)
+    toolbox.contents.push({
+      kind: "category",
+      name: window.lg.startsWith("zh") ? "掌中宝" : "Palm exhibits",
+      colour: Type.colour,
+      contents: [SetPalmModel.toolbox, ClearPalmModel.toolbox],
+    });
 }

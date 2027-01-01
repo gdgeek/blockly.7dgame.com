@@ -4,10 +4,7 @@ import Type from "./type";
 import { RegisterData } from "../helper";
 import type { BlockDefinition } from "../helper";
 import VideoEntity from "./video_entity";
-// eslint-disable-next-line no-unused-vars -- 注册积木块需要导入，当前被注释掉的代码中使用
-import PlayVideo from "./play_video";
-// eslint-disable-next-line no-unused-vars -- 注册积木块需要导入，当前被注释掉的代码中使用
-import PlayVideoCallback from "./play_video_callback";
+
 import PlayVideo2 from "./play_video2";
 import PauseVideo from "./pause_video";
 import StopVideo from "./stop_video";
@@ -40,8 +37,14 @@ function Register(parameters: unknown): void {
 }
 
 function Setup(toolbox: Toolbox, parameters: unknown): void {
-  const authoring = (parameters as { tourismAuthoring?: boolean }).tourismAuthoring;
-  toolbox.contents.push({ ...Category, contents: authoring ? [...Category.contents, VideoEnded.toolbox] : Category.contents });
+  const authoring = (parameters as { tourismAuthoring?: boolean })
+    .tourismAuthoring;
+  toolbox.contents.push({
+    ...Category,
+    contents: authoring
+      ? [...Category.contents, VideoEnded.toolbox]
+      : Category.contents,
+  });
   Register(parameters);
   RegisterData(VideoEnded, parameters);
 }
